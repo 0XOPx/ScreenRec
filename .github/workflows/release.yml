@@ -1,0 +1,68 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+          - os: windows-11-arm
+            arch: arm64
+          - os: macos-13
+            arch: x64
+          - os: macos-latest
+            arch: arm64
+          - os: ubuntu-latest
+            arch: x64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          modules: qtbase
+          cache: true
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Managed library
+        run: dotnet build managed/ScreenRec.Managed/ScreenRec.Managed.csproj -c Release
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p package
+          cp README.md LICENSE package/
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp build/Release/ScreenRec.exe package/ 2>/dev/null || cp build/ScreenRec.exe package/
+            7z a "ScreenRec-${GITHUB_REF_NAME}-${{ matrix.arch }}.zip" package/*
+          else
+            cp build/ScreenRec package/
+            tar -czf "ScreenRec-${GITHUB_REF_NAME}-${{ matrix.arch }}.tar.gz" -C package .
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenRec-${{ matrix.os }}-${{ matrix.arch }}
+          path: ScreenRec-*
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**
