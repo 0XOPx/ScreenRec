@@ -1,0 +1,14 @@
+/build/
+/out/
+/bin/
+/obj/
+.vs/
+.idea/
+.DS_Store
+*.user
+*.suo
+*.log
+*.mp4
+*.mkv
+*.mov
+*.webm
